@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calgary Pulse</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" v-cloak>
+  <div id="map" ref="mapEl"></div>
+
+  <header class="brand card">
+    <div class="brand-title">Calgary Pulse</div>
+    <div class="brand-sub">Live city activity · Calgary</div>
+    <div class="status" :class="status">
+      <span class="status-dot"></span>
+      <span v-if="status === 'loading'">Loading…</span>
+      <span v-else-if="status === 'error'">Feed error - retrying</span>
+      <span v-else>Live · updated {{ ago(lastUpdated) }}</span>
+    </div>
+  </header>
+
+  <button class="panel-toggle card" @click="panelOpen = !panelOpen">{{ panelOpen ? 'Hide' : 'Layers' }}</button>
+
+  <aside class="panel card" :class="{ open: panelOpen }">
+    <section>
+      <h3>Layers</h3>
+      <label v-for="l in LAYERS" :key="l.id" class="layer-row" :class="{ off: !enabledLayers[l.id] }">
+        <span class="layer-ic" :style="{ color: l.color }" v-html="l.icon"></span>
+        <span class="layer-text">
+          <span class="layer-name">{{ l.label }}</span>
+          <span v-if="layerSub(l)" class="layer-sub" :class="{ stale: isStale(l) || layerState[l.id].status === 'offline' }">{{ layerSub(l) }}</span>
+        </span>
+        <span class="layer-badge" :class="layerState[l.id].status">{{ layerBadge(l.id) }}</span>
+        <input type="checkbox" class="switch" v-model="enabledLayers[l.id]" :aria-label="'Show ' + l.label">
+      </label>
+    </section>
+
+    <section>
+      <h3>Time range</h3>
+      <div class="seg">
+        <button v-for="r in RANGES" :key="r.key" :class="{ on: rangeKey === r.key }" @click="setRange(r.key)">{{ r.label }}</button>
+      </div>
+    </section>
+
+    <!-- Helicopters -->
+    <section v-if="enabledLayers.helicopters">
+      <h3>Helicopters</h3>
+      <p v-if="layerState.helicopters.status === 'offline'" class="hint">Feed offline. Start the site with <code>python server.py</code>.</p>
+      <template v-else>
+        <p v-if="!layerState.helicopters.live" class="hint">Helicopters are live only. Press LIVE to show them.</p>
+        <ul v-else-if="layerState.helicopters.aircraft.length" class="list">
+          <li v-for="a in layerState.helicopters.aircraft" :key="a.hex" @click="focusHeli(a)">
+            <span class="sw" :style="{ background: HELI_OPS[a.operator].color }"></span>
+            <div>
+              <div class="where">{{ heliName(a) }}</div>
+              <div class="meta">{{ HELI_OPS[a.operator].label }} · {{ heliAlt(a) }} · {{ Math.round(a.gs || 0) }} kt</div>
+            </div>
+          </li>
+        </ul>
+        <p v-else class="hint">No helicopters active near Calgary right now.</p>
+        <div class="last-seen">
+          <div v-for="s in layerState.helicopters.lastSeen.slice(0, 4)" :key="s.hex" class="meta">
+            <span class="sw inline" :style="{ background: HELI_OPS[s.operator].color }"></span>
+            {{ HELI_OPS[s.operator].label }} {{ s.reg || s.hex.toUpperCase() }} last seen {{ ago(s.ts) }}
+          </div>
+          <div v-if="!layerState.helicopters.lastSeen.length && layerState.helicopters.status !== 'loading'" class="meta">Police and STARS not seen yet.</div>
+          <div v-if="layerState.helicopters.log" class="meta">Logging since {{ fmtFull(layerState.helicopters.log.since) }} · {{ layerState.helicopters.log.positions }} positions · {{ layerState.helicopters.log.aircraft }} aircraft</div>
+          <div v-if="layerState.helicopters.status === 'error'" class="meta warn">Upstream error - retrying</div>
+        </div>
+      </template>
+    </section>
+
+    <!-- Transit -->
+    <section v-if="enabledLayers.transit">
+      <h3>Transit</h3>
+      <p v-if="layerState.transit.status === 'offline'" class="hint">Feed offline. Start the site with <code>python server.py</code>.</p>
+      <div v-else class="toggles">
+        <label><input type="checkbox" v-model="layerState.transit.showBus"> Buses <span class="n">{{ layerState.transit.buses }}</span></label>
+        <label><input type="checkbox" v-model="layerState.transit.showTrain"> CTrain <span class="n">{{ layerState.transit.trains }}</span></label>
+      </div>
+      <p class="hint small">Live only. Zoom in to see route numbers.</p>
+    </section>
+
+    <!-- Incidents -->
+    <template v-if="enabledLayers.incidents">
+      <section>
+        <h3>Incidents view</h3>
+        <div class="seg">
+          <button :class="{ on: mode === 'points' }" @click="mode = 'points'">Points</button>
+          <button :class="{ on: mode === 'heat' }" @click="mode = 'heat'">Heatmap</button>
+        </div>
+      </section>
+
+      <section>
+        <h3>Incident types</h3>
+        <div class="chips">
+          <button v-for="c in CATEGORIES" :key="c.key" class="chip" :class="{ off: !enabled[c.key] }" @click="enabled[c.key] = !enabled[c.key]">
+            <span class="sw" :style="{ background: c.color }"></span>{{ c.label }}<span class="n">{{ catCounts[c.key] || 0 }}</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="stats">
+        <div><b>{{ visible.length }}</b><span>incidents</span></div>
+        <div><b>{{ blockingCount }}</b><span>blocking lanes</span></div>
+        <div><b>{{ busiestHour }}</b><span>busiest hour</span></div>
+      </section>
+
+      <section>
+        <h3>Spot check</h3>
+        <template v-if="spot">
+          <div class="spot-head">
+            <b>{{ spotHits.length }}</b>&nbsp;within {{ (spot.radius / 1000).toFixed(2).replace(/0$/, '') }} km
+            <button class="link" @click="clearSpot">Clear</button>
+          </div>
+          <input type="range" min="250" max="5000" step="250" v-model.number="spot.radius" aria-label="Spot radius">
+          <ul class="list">
+            <li v-for="i in spotHits.slice(0, 5)" :key="i.id" @click="focus(i)">
+              <span class="sw" :style="{ background: color(i.cat) }"></span>
+              <div><div class="where">{{ i.where }}</div><div class="meta">{{ catLabel(i.cat) }} · {{ ago(i.t) }}</div></div>
+            </li>
+          </ul>
+        </template>
+        <p v-else class="hint">Click anywhere on the map to see incidents around that spot.</p>
+      </section>
+
+      <section>
+        <h3>Latest incidents</h3>
+        <ul class="list">
+          <li v-for="i in latest" :key="i.id" @click="focus(i)">
+            <span class="sw" :style="{ background: color(i.cat) }"></span>
+            <div><div class="where">{{ i.where }}</div><div class="meta">{{ catLabel(i.cat) }} · {{ ago(i.t) }}</div></div>
+          </li>
+          <li v-if="!latest.length" class="hint">No incidents in this window.</li>
+        </ul>
+      </section>
+    </template>
+  </aside>
+
+  <footer class="timeline card">
+    <button class="play" @click="togglePlay" :aria-label="playing ? 'Pause' : 'Play'">{{ playing ? '❚❚' : '▶' }}</button>
+    <div class="track">
+      <div class="bars">
+        <div v-for="(b, k) in buckets" :key="k" class="bar" :class="{ past: b.start < cursor }" :style="{ height: barH(b.n) }"></div>
+        <div class="needle" :style="{ left: cursorPct + '%' }"></div>
+      </div>
+      <input class="scrub" type="range" :min="windowStart" :max="now" step="60000" :value="cursor" @input="scrub($event.target.value)" aria-label="Timeline">
+      <div class="axis"><span>{{ fmt(windowStart) }}</span><span>{{ fmt(now) }}</span></div>
+    </div>
+    <div class="cursor-label">
+      <button class="live" :class="{ on: playhead === null }" @click="goLive">LIVE</button>
+      <span>{{ playhead === null ? 'Now' : fmt(playhead) }}</span>
+    </div>
+  </footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
