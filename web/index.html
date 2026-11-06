@@ -45,6 +45,38 @@
       </div>
     </section>
 
+    <section>
+      <h3>Go to</h3>
+      <div class="seg">
+        <button v-for="t in TOWNS" :key="t.key" @click="jumpTo(t)">{{ t.label }}</button>
+      </div>
+    </section>
+
+    <!-- Region highways (Alberta 511) -->
+    <section v-if="enabledLayers.region">
+      <h3>Region highways</h3>
+      <p v-if="layerState.region.status === 'nokey'" class="hint">
+        Highway incidents and cameras around Airdrie, Cochrane and Okotoks need a free Alberta 511 developer key.
+        Start the server with <code>AB511_KEY=your-key python server.py</code>.
+      </p>
+      <p v-else-if="layerState.region.status === 'offline'" class="hint">Feed offline. Start the site with <code>python server.py</code>.</p>
+      <template v-else>
+        <p v-if="!layerState.region.live" class="hint">Highway events are live only. Press LIVE to show them.</p>
+        <ul v-else-if="layerState.region.events.length" class="list">
+          <li v-for="e in layerState.region.events.slice(0, 6)" :key="e.id" @click="focusRegion(e)">
+            <span class="sw" :style="{ background: EVENT_TYPES[e.type].color }"></span>
+            <div>
+              <div class="where">{{ eventTitle(e) }}</div>
+              <div class="meta">{{ EVENT_TYPES[e.type].label }}{{ e.fullClosure ? ' · full closure' : '' }}{{ e.reported ? ' · ' + ago(e.reported * 1000) : '' }}</div>
+            </div>
+          </li>
+        </ul>
+        <p v-else-if="layerState.region.status !== 'loading'" class="hint">No highway events around Calgary right now.</p>
+        <p class="hint small">{{ layerState.region.cameraCount }} highway camera{{ layerState.region.cameraCount === 1 ? '' : 's' }} · Source: Alberta 511</p>
+        <p v-if="layerState.region.status === 'error'" class="meta warn">Upstream error - retrying</p>
+      </template>
+    </section>
+
     <!-- Helicopters -->
     <section v-if="enabledLayers.helicopters">
       <h3>Helicopters</h3>

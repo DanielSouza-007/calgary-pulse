@@ -3,7 +3,8 @@
 Serves the site in web/ and exposes:
   /api/helicopters  rotorcraft near Calgary (adsb.lol), logged to SQLite
   /api/transit      Calgary Transit live vehicles (City GTFS-RT feed)
-  /api/camera?id=   capture time of one City traffic camera image
+  /api/region       Alberta 511 highway events and cameras around Calgary (needs AB511_KEY)
+  /api/camera?id=   capture time of one traffic camera image (City or Alberta 511)
 
 Background threads poll adsb.lol and keep the transit schedule fresh. The page
 only ever talks to this server: upstream addresses are fixed here and the page
@@ -25,6 +26,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import alberta511
 import transit
 
 HOST = "127.0.0.1"  # local machine only
@@ -43,9 +45,10 @@ UPSTREAM = f"https://api.adsb.lol/v2/point/{CENTER[0]}/{CENTER[1]}/{RADIUS_NM}"
 USER_AGENT = "calgary-pulse/0.1 (personal portfolio project; polls every 15 s)"
 
 # Camera images do not allow cross-origin reads, so the page asks here for capture times.
-# Only IDs like "loc65" on the City's camera host are accepted.
+# Only IDs like "loc65" (City camera) or "511:123" (Alberta 511 camera view) are accepted.
 CAMERA_HOST = "https://trafficcam.calgary.ca/"
 CAMERA_ID = re.compile(r"^loc\d{1,4}$")
+AB511_CAMERA_ID = re.compile(r"^511:(\d{1,7})$")
 
 # ICAO hex codes from public registration databases. Unverified against Transport Canada.
 KNOWN = {
@@ -203,9 +206,14 @@ def helicopter_payload():
 
 def camera_payload(query):
     cam = parse_qs(query).get("id", [""])[0]
-    if not CAMERA_ID.match(cam):
+    ab511 = AB511_CAMERA_ID.match(cam)
+    if ab511:
+        url = alberta511.CAMERA_IMAGE.format(int(ab511.group(1)))
+    elif CAMERA_ID.match(cam):
+        url = f"{CAMERA_HOST}{cam}.jpg"
+    else:
         raise ValueError("invalid camera id")
-    req = urllib.request.Request(f"{CAMERA_HOST}{cam}.jpg", method="HEAD", headers={"User-Agent": USER_AGENT})
+    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=10) as res:
         modified = res.headers.get("Last-Modified")
     return {"id": cam, "capturedAt": parsedate_to_datetime(modified).timestamp() if modified else None}
@@ -224,6 +232,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(helicopter_payload)
         if url.path == "/api/transit":
             return self.send_json(lambda: transit.payload(USER_AGENT))
+        if url.path == "/api/region":
+            return self.send_json(lambda: alberta511.payload(USER_AGENT))
         if url.path == "/api/camera":
             return self.send_json(lambda: camera_payload(url.query))
         super().do_GET()
@@ -260,6 +270,8 @@ def main():
     threading.Thread(target=poll_forever, daemon=True).start()
     threading.Thread(target=transit.schedule_forever, args=(SCHEDULE_PATH, USER_AGENT), daemon=True).start()
     print(f"Calgary Pulse on http://{HOST}:{PORT}  (logging to {DB_PATH.relative_to(ROOT)})", flush=True)
+    if not os.environ.get("AB511_KEY"):
+        print("[511] AB511_KEY not set: the Region layer (Airdrie, Cochrane, Okotoks) stays empty", flush=True)
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
 
 
