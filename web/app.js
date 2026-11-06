@@ -105,7 +105,6 @@ createApp({
     const lastUpdated = ref(null);
     const now = ref(Date.now());
     const rangeKey = ref('24h');
-    const mode = ref('points');
     const enabled = reactive(Object.fromEntries(CATEGORIES.map(c => [c.key, true])));
     const playhead = ref(null); // null = live
     const playing = ref(false);
@@ -202,7 +201,7 @@ createApp({
     }
 
     // ---- Map ----
-    let map, pointLayer, heatLayer, spotLayer;
+    let map, pointLayer, spotLayer;
     let renderedKey = '';
 
     function popupHtml(i) {
@@ -218,21 +217,12 @@ createApp({
 
     function render() {
       if (!map) return;
-      const key = `${enabledLayers.incidents}|${mode.value}|${freshIds.value.size}|${visible.value.map(i => i.id).join(',')}`;
+      const key = `${enabledLayers.incidents}|${freshIds.value.size}|${visible.value.map(i => i.id).join(',')}`;
       if (key === renderedKey) return; // keeps open popups alive when nothing changed
       renderedKey = key;
 
       pointLayer.clearLayers();
-      if (!enabledLayers.incidents) {
-        if (map.hasLayer(heatLayer)) map.removeLayer(heatLayer);
-        return;
-      }
-      if (mode.value === 'heat') {
-        if (!map.hasLayer(heatLayer)) heatLayer.addTo(map);
-        heatLayer.setLatLngs(visible.value.map(i => [i.lat, i.lng, 0.7]));
-        return;
-      }
-      if (map.hasLayer(heatLayer)) map.removeLayer(heatLayer);
+      if (!enabledLayers.incidents) return;
 
       const recentCut = cursor.value - HOUR;
       // Oldest first so the newest end up on top.
@@ -318,12 +308,6 @@ createApp({
       }).addTo(map);
       pointLayer = L.layerGroup().addTo(map);
       spotLayer = L.layerGroup().addTo(map);
-      heatLayer = L.heatLayer([], {
-        radius: 24,
-        blur: 20,
-        maxZoom: 14,
-        gradient: { 0.2: '#2b6cb0', 0.4: '#3ddc97', 0.6: '#f9e04b', 0.8: '#ff8c42', 1: '#ff3b5c' },
-      });
       map.on('click', e => {
         spot.value = { lat: e.latlng.lat, lng: e.latlng.lng, radius: spot.value?.radius ?? 1000 };
       });
@@ -339,7 +323,7 @@ createApp({
       setInterval(() => { clock.value = Date.now(); }, 1000);
     });
 
-    watch([visible, mode, freshIds, () => enabledLayers.incidents], render);
+    watch([visible, freshIds, () => enabledLayers.incidents], render);
     watch(spot, renderSpot, { deep: true });
     watch(enabledLayers, applyLayers, { deep: true });
     watch(cursor, t => {
@@ -404,7 +388,7 @@ createApp({
 
     return {
       RANGES, CATEGORIES, LAYERS, TOWNS, HELI_OPS: helicopters.HELI_OPS, EVENT_TYPES: region.EVENT_TYPES,
-      mapEl, status, lastUpdated, now, rangeKey, mode, enabled, playhead, playing, spot, panelOpen,
+      mapEl, status, lastUpdated, now, rangeKey, enabled, playhead, playing, spot, panelOpen,
       enabledLayers, layerState, layerBadge, layerSub, isStale,
       windowStart, cursor, cursorPct, visible, latest, blockingCount, catCounts, busiestHour, buckets, spotHits,
       togglePlay, scrub, goLive, setRange, focus, focusHeli, focusRegion, jumpTo, clearSpot, ago, fmt, fmtFull, barH, color, catLabel,

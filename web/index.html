@@ -119,14 +119,6 @@
     <!-- Incidents -->
     <template v-if="enabledLayers.incidents">
       <section>
-        <h3>Incidents view</h3>
-        <div class="seg">
-          <button :class="{ on: mode === 'points' }" @click="mode = 'points'">Points</button>
-          <button :class="{ on: mode === 'heat' }" @click="mode = 'heat'">Heatmap</button>
-        </div>
-      </section>
-
-      <section>
         <h3>Incident types</h3>
         <div class="chips">
           <button v-for="c in CATEGORIES" :key="c.key" class="chip" :class="{ off: !enabled[c.key] }" @click="enabled[c.key] = !enabled[c.key]">
@@ -190,7 +182,6 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 <script src="https://unpkg.com/vue@3.4.38/dist/vue.global.prod.js"></script>
 <script type="module" src="app.js"></script>
 </body>
