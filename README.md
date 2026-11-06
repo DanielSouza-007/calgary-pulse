@@ -17,7 +17,7 @@ Each layer can be switched on and off and shows how old its data is. Incident po
 ## Features
 
 - Timeline with replay over 6 h, 24 h, 7 d or 30 d of incidents
-- Heatmap view and incident type filters
+- Incident type filters
 - Spot check: click the map to list incidents within a radius
 - Go to buttons for Calgary, Airdrie, Cochrane and Okotoks
 - Helicopter positions logged to SQLite, so flights can be reviewed later
