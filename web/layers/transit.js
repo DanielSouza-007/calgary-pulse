@@ -43,6 +43,7 @@ export function create(map, state) {
   const markers = new Map(); // vehicle id -> marker
   let vehicles = [];
   let timer = null;
+  let active = false;
 
   const onZoom = () => map.getContainer().classList.toggle('transit-labels', map.getZoom() >= LABEL_ZOOM);
 
@@ -51,6 +52,7 @@ export function create(map, state) {
       const res = await fetch(API);
       if (!res.ok) throw new Error(`Transit API returned ${res.status}`);
       const data = await res.json();
+      if (!active) return; // switched off while fetching
       vehicles = data.vehicles;
       const trains = vehicles.filter(v => v.kind === 'train').length;
       Object.assign(state, {
@@ -60,6 +62,7 @@ export function create(map, state) {
         updatedAt: data.feedTime ? data.feedTime * 1000 : null, // when the City published the feed
       });
     } catch {
+      if (!active) return;
       vehicles = [];
       Object.assign(state, { status: 'offline', buses: 0, trains: 0 });
     }
@@ -72,9 +75,17 @@ export function create(map, state) {
     const seen = new Set();
     for (const v of list) {
       seen.add(v.id);
+      const look = `${v.kind}|${v.route}|${v.bearing}`;
       const m = markers.get(v.id);
-      if (m) m.setLatLng([v.lat, v.lon]).setIcon(icon(v)).setPopupContent(popupHtml(v));
-      else markers.set(v.id, L.marker([v.lat, v.lon], { icon: icon(v), keyboard: false }).bindPopup(popupHtml(v)).addTo(layer));
+      if (m) {
+        m.setLatLng([v.lat, v.lon]).setPopupContent(popupHtml(v));
+        if (m.look !== look) m.setIcon(icon(v));
+        m.look = look;
+      } else {
+        const marker = L.marker([v.lat, v.lon], { icon: icon(v), keyboard: false }).bindPopup(popupHtml(v)).addTo(layer);
+        marker.look = look;
+        markers.set(v.id, marker);
+      }
     }
     for (const [id, m] of markers) {
       if (!seen.has(id)) {
@@ -88,6 +99,7 @@ export function create(map, state) {
 
   return {
     enable() {
+      active = true;
       layer.addTo(map);
       map.on('zoomend', onZoom);
       onZoom();
@@ -96,6 +108,7 @@ export function create(map, state) {
       timer = setInterval(load, POLL_MS);
     },
     disable() {
+      active = false;
       clearInterval(timer);
       map.off('zoomend', onZoom);
       map.getContainer().classList.remove('transit-labels');

@@ -161,7 +161,10 @@ createApp({
 
     // ---- Incident data ----
     let lastFetchAt = 0;
+    let fetching = false;
     async function load() {
+      if (fetching) return; // a slow response must not overlap the next refresh
+      fetching = true;
       try {
         const initial = !incidents.value.length;
         const rows = initial
@@ -184,6 +187,8 @@ createApp({
       } catch (err) {
         console.error(err);
         status.value = 'error';
+      } finally {
+        fetching = false;
       }
     }
 
@@ -340,9 +345,9 @@ createApp({
     function play() {
       if (playhead.value === null || playhead.value >= now.value) playhead.value = windowStart.value;
       playing.value = true;
-      const step = (now.value - windowStart.value) / 200; // ~12 s per replay
       timer = setInterval(() => {
-        const next = playhead.value + step;
+        // Recomputed each tick so changing the range mid-replay keeps ~12 s per replay.
+        const next = playhead.value + (now.value - windowStart.value) / 200;
         if (next >= now.value) { stop(); playhead.value = null; }
         else playhead.value = next;
       }, 60);

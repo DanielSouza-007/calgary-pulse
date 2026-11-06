@@ -38,8 +38,14 @@ def _get(url, user_agent, timeout=60):
 def _load_schedule(path, user_agent):
     if not path.exists() or time.time() - path.stat().st_mtime > SCHEDULE_MAX_AGE:
         tmp = path.with_suffix(".tmp")
-        tmp.write_bytes(_get(SCHEDULE_URL, user_agent, timeout=180))
-        tmp.replace(path)
+        try:
+            tmp.write_bytes(_get(SCHEDULE_URL, user_agent, timeout=180))
+            tmp.replace(path)
+        except Exception as err:
+            tmp.unlink(missing_ok=True)
+            if not path.exists():
+                raise
+            print(f"[transit] schedule refresh failed, using the old copy: {err}", flush=True)
     with zipfile.ZipFile(path) as z:
         read = lambda name: csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig"))
         routes = {r["route_id"]: r for r in read("routes.txt")}
@@ -61,7 +67,9 @@ def schedule_forever(path, user_agent):
             with _lock:
                 _trips = trips
             print(f"[transit] schedule loaded: {len(trips)} trips", flush=True)
-            time.sleep(SCHEDULE_MAX_AGE)
+            # Retry sooner if the refresh failed and the file on disk is still old.
+            age = time.time() - path.stat().st_mtime
+            time.sleep(SCHEDULE_MAX_AGE - age if age < SCHEDULE_MAX_AGE else 3600)
         except Exception as err:
             print(f"[transit] schedule error: {err}", flush=True)
             time.sleep(300)

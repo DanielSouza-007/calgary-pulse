@@ -54,6 +54,7 @@ export function create(map, state) {
   const layer = L.layerGroup();
   const markers = new Map(); // hex -> { marker, trail }
   let timer = null;
+  let active = false;
   let live = true;
   let aircraft = [];
 
@@ -62,6 +63,7 @@ export function create(map, state) {
       const res = await fetch(API);
       if (!res.ok) throw new Error(`Helicopter API returned ${res.status}`);
       const data = await res.json();
+      if (!active) return; // switched off while fetching
       aircraft = data.aircraft;
       // Server times are in seconds.
       Object.assign(state, {
@@ -73,6 +75,7 @@ export function create(map, state) {
         log: data.log.since ? { ...data.log, since: data.log.since * 1000 } : null,
       });
     } catch {
+      if (!active) return;
       aircraft = [];
       Object.assign(state, { status: 'offline', count: 0, aircraft: [], lastSeen: [], log: null });
     }
@@ -106,12 +109,14 @@ export function create(map, state) {
 
   return {
     enable() {
+      active = true;
       layer.addTo(map);
       state.status = 'loading';
       load();
       timer = setInterval(load, POLL_MS);
     },
     disable() {
+      active = false;
       clearInterval(timer);
       layer.clearLayers();
       markers.clear();

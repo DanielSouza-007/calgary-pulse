@@ -14,6 +14,7 @@ Standard library only.
 """
 
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -26,7 +27,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import transit
 
-HOST, PORT = "127.0.0.1", 5173  # local machine only
+HOST = "127.0.0.1"  # local machine only
+PORT = int(os.environ.get("PORT", "5173"))
 ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "web"
 DB_PATH = ROOT / "data" / "helicopters.db"
@@ -84,7 +86,7 @@ state = {"aircraft": [], "polled_at": None, "ok_at": None, "error": None}
 
 
 def connect():
-    db = sqlite3.connect(DB_PATH)
+    db = sqlite3.connect(DB_PATH, timeout=10)
     db.row_factory = sqlite3.Row
     return db
 
@@ -241,14 +243,20 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def log_message(self, fmt, *args):
-        if "/api/" not in self.path:  # keep the console readable
+        # path is unset when the request line itself was malformed.
+        if "/api/" not in getattr(self, "path", ""):  # keep the console readable
             super().log_message(fmt, *args)
 
 
 def main():
     DB_PATH.parent.mkdir(exist_ok=True)
-    with connect() as db:
+    db = connect()
+    try:
+        # WAL lets page requests read the log while the poller writes to it.
+        db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA)
+    finally:
+        db.close()
     threading.Thread(target=poll_forever, daemon=True).start()
     threading.Thread(target=transit.schedule_forever, args=(SCHEDULE_PATH, USER_AGENT), daemon=True).start()
     print(f"Calgary Pulse on http://{HOST}:{PORT}  (logging to {DB_PATH.relative_to(ROOT)})", flush=True)
