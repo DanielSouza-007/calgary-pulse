@@ -100,14 +100,16 @@ export function watchPopups(map) {
       try {
         const res = await fetch(`${TIME_API}?id=${cam.id}`);
         if (!res.ok) throw new Error(`Camera time returned ${res.status}`);
-        const t = (await res.json()).capturedAt * 1000;
-        if (t && t !== captured) {
+        const at = (await res.json()).capturedAt;
+        if (!at) throw new Error('No capture time for this camera');
+        const t = at * 1000;
+        if (t !== captured) {
           captured = t;
           img.src = `${cam.url}?t=${t}`;
         }
-        fallback = !t;
+        fallback = false;
       } catch {
-        // No local server (static hosting): reload on a one-minute schedule instead.
+        // No local server (static hosting) or no capture time: reload on a one-minute schedule instead.
         fallback = true;
         img.src = `${cam.url}?t=${Math.floor(Date.now() / 60000)}`;
       }
@@ -131,6 +133,7 @@ const ICON = L.divIcon({ className: '', iconSize: [20, 20], iconAnchor: [10, 10]
 export function create(map, state) {
   const layer = L.layerGroup();
   let built = false;
+  let active = false;
 
   function build() {
     for (const cam of cameras) {
@@ -143,17 +146,20 @@ export function create(map, state) {
 
   return {
     async enable() {
+      active = true;
       layer.addTo(map);
       state.status = 'loading';
       try {
         await load();
+        if (!active) return; // switched off while loading
         if (!built) build();
         Object.assign(state, { status: cameras.length ? 'live' : 'empty', count: cameras.length });
       } catch {
-        state.status = 'offline';
+        if (active) state.status = 'offline';
       }
     },
     disable() {
+      active = false;
       layer.remove();
     },
   };
