@@ -1,6 +1,7 @@
 // City of Calgary traffic cameras. Images are JPG snapshots the City replaces about once a minute.
 // The camera list is also used by incident popups to show the nearest camera.
-// Capture times come from server.py (/api/camera), since the image host blocks cross-origin reads.
+// Capture times come from server.py (/api/camera), since the image hosts block cross-origin reads.
+// Other layers (region.js) register their own cameras here to get the same live popups.
 import { escapeHtml, distanceM, secFmt, ageText } from '../lib.js';
 
 const API = 'https://data.calgary.ca/resource/k7p9-kppz.json?$limit=1000';
@@ -47,6 +48,12 @@ export function load() {
   return loading;
 }
 
+// Make a camera from another source ({ id, url, where }) work in popups. Returns it.
+export function register(cam) {
+  byId.set(cam.id, cam);
+  return cam;
+}
+
 export function nearest(lat, lng, maxM) {
   let best = null;
   for (const cam of cameras) {
@@ -57,72 +64,76 @@ export function nearest(lat, lng, maxM) {
 }
 
 // The image src is set once the capture time is known (see watchPopups).
-const camBlock = (cam, caption) => `<div class="pop-cam" data-cam="${cam.id}">
+export const blockHtml = (cam, caption) => `<div class="pop-cam" data-cam="${escapeHtml(cam.id)}">
     <img alt="Traffic camera at ${escapeHtml(cam.where)}" onerror="this.classList.add('broken')">
     <div class="pop-meta cam-time">Loading snapshot…</div>
     ${caption ? `<div class="pop-meta">${caption}</div>` : ''}
   </div>`;
 
 export function thumbHtml({ cam, dist }) {
-  return camBlock(cam, `Nearest camera · ${escapeHtml(cam.where)} · ${Math.round(dist)} m`);
+  return blockHtml(cam, `Nearest camera · ${escapeHtml(cam.where)} · ${Math.round(dist)} m`);
 }
 
 function popupHtml(cam) {
   return `<div class="pop-type" style="color:${meta.color}">Traffic camera</div>
     <div class="pop-where">${escapeHtml(cam.where)}</div>
-    ${camBlock(cam, cam.quadrant ? escapeHtml(cam.quadrant) : '')}`;
+    ${blockHtml(cam, cam.quadrant ? escapeHtml(cam.quadrant) : '')}`;
 }
 
-// Any popup containing a camera block (camera or incident) gets a capture time that
-// ticks, and a fresh image whenever the City publishes a new snapshot.
+// Every camera block in an open popup (camera, incident or highway) gets a capture time
+// that ticks, and a fresh image whenever a new snapshot is published.
 export function watchPopups(map) {
   map.on('popupopen', ({ popup }) => {
-    const box = popup.getElement()?.querySelector('.pop-cam[data-cam]');
-    const cam = box && byId.get(box.dataset.cam);
-    if (!cam) return;
-    const img = box.querySelector('img');
-    const label = box.querySelector('.cam-time');
-    let captured = null;
-    let fallback = false;
-
-    const paint = () => {
-      if (fallback) {
-        label.textContent = 'Snapshot · updates about every minute';
-        return;
-      }
-      if (!captured) return;
-      const stale = Date.now() - captured > STALE_MS;
-      label.textContent = `${stale ? 'Camera may be frozen · ' : ''}Captured ${secFmt.format(captured)} · ${ageText(captured)}`;
-      label.classList.toggle('stale', stale);
-    };
-
-    async function check() {
-      try {
-        const res = await fetch(`${TIME_API}?id=${cam.id}`);
-        if (!res.ok) throw new Error(`Camera time returned ${res.status}`);
-        const at = (await res.json()).capturedAt;
-        if (!at) throw new Error('No capture time for this camera');
-        const t = at * 1000;
-        if (t !== captured) {
-          captured = t;
-          img.src = `${cam.url}?t=${t}`;
-        }
-        fallback = false;
-      } catch {
-        // No local server (static hosting) or no capture time: reload on a one-minute schedule instead.
-        fallback = true;
-        img.src = `${cam.url}?t=${Math.floor(Date.now() / 60000)}`;
-      }
-      paint();
+    for (const box of popup.getElement()?.querySelectorAll('.pop-cam[data-cam]') ?? []) {
+      const cam = byId.get(box.dataset.cam);
+      if (cam) watchBlock(popup, box, cam);
     }
+  });
+}
 
-    check();
-    const checkTimer = setInterval(check, CHECK_MS);
-    const paintTimer = setInterval(paint, 1000);
-    popup.once('remove', () => {
-      clearInterval(checkTimer);
-      clearInterval(paintTimer);
-    });
+function watchBlock(popup, box, cam) {
+  const img = box.querySelector('img');
+  const label = box.querySelector('.cam-time');
+  let captured = null;
+  let fallback = false;
+
+  const paint = () => {
+    if (fallback) {
+      label.textContent = 'Snapshot · updates about every minute';
+      return;
+    }
+    if (!captured) return;
+    const stale = Date.now() - captured > STALE_MS;
+    label.textContent = `${stale ? 'Camera may be frozen · ' : ''}Captured ${secFmt.format(captured)} · ${ageText(captured)}`;
+    label.classList.toggle('stale', stale);
+  };
+
+  async function check() {
+    try {
+      const res = await fetch(`${TIME_API}?id=${encodeURIComponent(cam.id)}`);
+      if (!res.ok) throw new Error(`Camera time returned ${res.status}`);
+      const at = (await res.json()).capturedAt;
+      if (!at) throw new Error('No capture time for this camera');
+      const t = at * 1000;
+      if (t !== captured) {
+        captured = t;
+        img.src = `${cam.url}?t=${t}`;
+      }
+      fallback = false;
+    } catch {
+      // No local server (static hosting) or no capture time: reload on a one-minute schedule instead.
+      fallback = true;
+      img.src = `${cam.url}?t=${Math.floor(Date.now() / 60000)}`;
+    }
+    paint();
+  }
+
+  check();
+  const checkTimer = setInterval(check, CHECK_MS);
+  const paintTimer = setInterval(paint, 1000);
+  popup.once('remove', () => {
+    clearInterval(checkTimer);
+    clearInterval(paintTimer);
   });
 }
 

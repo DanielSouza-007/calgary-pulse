@@ -2,6 +2,7 @@ import { timeFmt, dayFmt, fullFmt, hourFmt, escapeHtml, distanceM, agoText, ageT
 import * as helicopters from './layers/helicopters.js';
 import * as transit from './layers/transit.js';
 import * as cameras from './layers/cameras.js';
+import * as region from './layers/region.js';
 
 const { createApp, ref, shallowRef, reactive, computed, watch, onMounted } = Vue;
 
@@ -19,6 +20,14 @@ const RANGES = [
   { key: '30d', label: '30 d', hours: 720, bucketMin: 1440 },
 ];
 const MAX_HOURS = Math.max(...RANGES.map(r => r.hours));
+
+// Map shortcuts. Helicopters already cover all of these (40 nm around downtown).
+const TOWNS = [
+  { key: 'calgary', label: 'Calgary', center: CENTER, zoom: 11 },
+  { key: 'airdrie', label: 'Airdrie', center: [51.2917, -114.0144], zoom: 13 },
+  { key: 'cochrane', label: 'Cochrane', center: [51.1894, -114.4669], zoom: 13 },
+  { key: 'okotoks', label: 'Okotoks', center: [50.7256, -113.9749], zoom: 13 },
+];
 
 // Descriptions are free text; first matching rule wins.
 const CATEGORIES = [
@@ -42,9 +51,9 @@ const INCIDENTS = {
   staleMs: 5 * 60 * 1000,
   icon: `<svg viewBox="0 0 16 16" width="16" height="16"><path d="M8 1.5 15 14H1Z" fill="currentColor"/><rect x="7.3" y="6" width="1.4" height="4.2" fill="#0b0f14"/><rect x="7.3" y="11" width="1.4" height="1.4" fill="#0b0f14"/></svg>`,
 };
-const MODULES = { helicopters, transit, cameras };
-const LAYERS = [INCIDENTS, helicopters.meta, transit.meta, cameras.meta];
-const DEFAULT_ON = { incidents: true, helicopters: true, transit: false, cameras: false };
+const MODULES = { helicopters, transit, cameras, region };
+const LAYERS = [INCIDENTS, region.meta, helicopters.meta, transit.meta, cameras.meta];
+const DEFAULT_ON = { incidents: true, region: true, helicopters: true, transit: false, cameras: false };
 const STORE_KEY = 'calgary-pulse:layers';
 
 function loadEnabled() {
@@ -276,6 +285,7 @@ createApp({
         case 'offline': return 'offline';
         case 'error': return 'error';
         case 'paused': return 'live only';
+        case 'nokey': return 'no key';
         default: return s.label ?? String(s.count);
       }
     }
@@ -291,6 +301,7 @@ createApp({
       const s = layerState[l.id];
       if (s.status === 'loading') return 'Loading…';
       if (s.status === 'offline') return 'Feed offline';
+      if (s.status === 'nokey') return 'Needs an Alberta 511 key';
       if (l.note) return l.note;
       if (!s.updatedAt) return '';
       return `${isStale(l) ? 'Stale · ' : ''}Updated ${ageText(s.updatedAt, Math.max(clock.value, s.updatedAt))}`;
@@ -374,6 +385,14 @@ createApp({
       ctrl.helicopters.focus(a);
       if (window.innerWidth <= 760) panelOpen.value = false;
     }
+    function focusRegion(e) {
+      ctrl.region.focus(e);
+      if (window.innerWidth <= 760) panelOpen.value = false;
+    }
+    function jumpTo(t) {
+      map.flyTo(t.center, t.zoom, { duration: 0.8 });
+      if (window.innerWidth <= 760) panelOpen.value = false;
+    }
     function clearSpot() { spot.value = null; }
 
     const ago = t => agoText(t, now.value);
@@ -384,12 +403,12 @@ createApp({
     const catLabel = key => CAT_BY_KEY[key].label;
 
     return {
-      RANGES, CATEGORIES, LAYERS, HELI_OPS: helicopters.HELI_OPS,
+      RANGES, CATEGORIES, LAYERS, TOWNS, HELI_OPS: helicopters.HELI_OPS, EVENT_TYPES: region.EVENT_TYPES,
       mapEl, status, lastUpdated, now, rangeKey, mode, enabled, playhead, playing, spot, panelOpen,
       enabledLayers, layerState, layerBadge, layerSub, isStale,
       windowStart, cursor, cursorPct, visible, latest, blockingCount, catCounts, busiestHour, buckets, spotHits,
-      togglePlay, scrub, goLive, setRange, focus, focusHeli, clearSpot, ago, fmt, fmtFull, barH, color, catLabel,
-      heliName: helicopters.heliName, heliAlt: helicopters.heliAlt,
+      togglePlay, scrub, goLive, setRange, focus, focusHeli, focusRegion, jumpTo, clearSpot, ago, fmt, fmtFull, barH, color, catLabel,
+      heliName: helicopters.heliName, heliAlt: helicopters.heliAlt, eventTitle: region.eventTitle,
     };
   },
 }).mount('#app');

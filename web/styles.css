@@ -125,6 +125,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 /* Cameras */
 .cam-ic { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: #121922; color: #9bd1ff; border: 1px solid rgba(155, 209, 255, 0.5); }
 .cam-ic svg { width: 12px; height: 12px; }
+.cam-ic.ab511 { color: #ffb347; border-color: rgba(255, 179, 71, 0.5); }
 .pop-cam { margin-top: 8px; }
 .pop-cam img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: #0b0f14; }
 .pop-cam img.broken { visibility: hidden; height: 0; }
@@ -161,6 +162,13 @@ code { font: 12px ui-monospace, Consolas, monospace; background: rgba(255, 255, 
   border: 2px solid var(--c); animation: ring 1.6s ease-out infinite;
 }
 @keyframes ring { from { transform: scale(1); opacity: 1; } to { transform: scale(3); opacity: 0; } }
+
+/* Alberta 511 highway events: diamonds, so they read apart from City incident dots */
+.ev {
+  display: block; width: 10px; height: 10px; margin: 2px; transform: rotate(45deg); border-radius: 2px;
+  background: var(--c); box-shadow: 0 0 0 2px rgba(11, 15, 20, 0.85), 0 0 8px var(--c);
+}
+.ev.closed { outline: 2px solid var(--c); outline-offset: 2px; }
 
 /* Leaflet theme */
 .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) brightness(0.85) contrast(0.9) saturate(0.4); }
