@@ -38,11 +38,14 @@ SCHEDULE_PATH = ROOT / "data" / "gtfs.zip"
 
 CENTER = (51.0447, -114.0719)
 RADIUS_NM = 40
-POLL_SECONDS = 15
+# adsb.lol: 500 requests a day per IP without a key, more with a free key (https://www.adsb.lol/docs/open-data/api).
+# Without a key, poll every 180 s (480 a day). With ADSB_KEY, poll every 15 s. ADSB_POLL_SECONDS overrides both.
+ADSB_KEY = os.environ.get("ADSB_KEY", "").strip()
+POLL_SECONDS = int(os.environ.get("ADSB_POLL_SECONDS") or (15 if ADSB_KEY else 180))
 STALE_SECONDS = 60          # drop aircraft with no position update for this long
 TRAIL_SECONDS = 15 * 60
 UPSTREAM = f"https://api.adsb.lol/v2/point/{CENTER[0]}/{CENTER[1]}/{RADIUS_NM}"
-USER_AGENT = "calgary-pulse/0.1 (personal portfolio project; polls every 15 s)"
+USER_AGENT = "calgary-pulse/0.1 (personal portfolio project)"
 
 # Camera images do not allow cross-origin reads, so the page asks here for capture times.
 # Only IDs like "loc65" (City camera) or "511:123" (Alberta 511 camera view) are accepted.
@@ -131,7 +134,10 @@ def normalize(ac, now):
 
 
 def fetch_upstream():
-    req = urllib.request.Request(UPSTREAM, headers={"User-Agent": USER_AGENT})
+    headers = {"User-Agent": USER_AGENT}
+    if ADSB_KEY:
+        headers["x-api-key"] = ADSB_KEY
+    req = urllib.request.Request(UPSTREAM, headers=headers)
     with urllib.request.urlopen(req, timeout=20) as res:
         return json.load(res).get("ac", [])
 

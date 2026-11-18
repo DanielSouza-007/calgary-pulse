@@ -23,7 +23,7 @@ export const meta = {
   id: 'helicopters',
   label: 'Helicopters',
   color: '#ff4d8d',
-  staleMs: 60 * 1000,
+  staleMs: 5 * 60 * 1000, // the server polls every 180 s without an adsb.lol key
   icon: `<svg viewBox="0 0 16 16" width="16" height="16"><circle cx="8" cy="6.5" r="5.5" fill="none" stroke="currentColor" stroke-dasharray="3 2"/><ellipse cx="8" cy="6.5" rx="2" ry="2.8" fill="currentColor"/><rect x="7.4" y="9" width="1.2" height="6" fill="currentColor"/></svg>`,
 };
 
