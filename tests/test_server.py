@@ -86,3 +86,33 @@ class HttpTest(unittest.TestCase):
         with mock.patch.object(server.transit, "payload", side_effect=OSError("down")):
             status, body = self.get("/api/transit")
         self.assertEqual((status, json.loads(body)), (502, {"error": "down"}))
+
+
+class HostingTest(unittest.TestCase):
+    def setUp(self):
+        server._camera_cache.clear()
+        server._camera_calls.clear()
+
+    def head(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.headers = {"Last-Modified": "Thu, 10 Dec 2026 20:00:00 GMT"}
+        return mock.patch("urllib.request.urlopen", return_value=response)
+
+    def test_listens_only_on_this_computer_unless_told(self):
+        self.assertEqual(server.listen_host({}), "127.0.0.1")
+        self.assertEqual(server.listen_host({"HOST": "0.0.0.0"}), "0.0.0.0")
+
+    def test_many_visitors_share_one_camera_lookup(self):
+        with self.head() as urlopen:
+            first = server.camera_payload("id=loc65")
+            second = server.camera_payload("id=loc65")
+        self.assertEqual(first, second)
+        self.assertEqual(urlopen.call_count, 1)
+
+    def test_camera_lookups_are_capped_per_minute(self):
+        with self.head() as urlopen:
+            for n in range(server.CAMERA_CALLS_PER_MINUTE):
+                server.camera_payload(f"id=loc{n}")
+            with self.assertRaises(RuntimeError):
+                server.camera_payload("id=loc9999")
+        self.assertEqual(urlopen.call_count, server.CAMERA_CALLS_PER_MINUTE)

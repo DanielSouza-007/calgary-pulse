@@ -29,7 +29,14 @@ from urllib.parse import parse_qs, urlsplit
 import alberta511
 import transit
 
-HOST = "127.0.0.1"  # local machine only
+
+
+def listen_host(env):
+    """This computer only, unless HOST says otherwise (a hosted copy sets 0.0.0.0)."""
+    return env.get("HOST") or "127.0.0.1"
+
+
+HOST = listen_host(os.environ)
 PORT = int(os.environ.get("PORT", "5173"))
 ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "web"
@@ -52,6 +59,12 @@ USER_AGENT = "calgary-pulse/0.1 (personal portfolio project)"
 CAMERA_HOST = "https://trafficcam.calgary.ca/"
 CAMERA_ID = re.compile(r"^loc\d{1,4}$")
 AB511_CAMERA_ID = re.compile(r"^511:(\d{1,7})$")
+# Visitors share camera lookups, so a hosted copy cannot be used to flood the camera servers.
+CAMERA_CACHE_SECONDS = 30
+CAMERA_CALLS_PER_MINUTE = 120
+_camera_lock = threading.Lock()
+_camera_cache = {}  # id -> (fetched at, payload)
+_camera_calls = []  # times of recent upstream calls
 
 # ICAO hex codes from public registration databases. Unverified against Transport Canada.
 KNOWN = {
@@ -219,10 +232,24 @@ def camera_payload(query):
         url = f"{CAMERA_HOST}{cam}.jpg"
     else:
         raise ValueError("invalid camera id")
+    now = time.time()
+    with _camera_lock:
+        hit = _camera_cache.get(cam)
+        if hit and now - hit[0] < CAMERA_CACHE_SECONDS:
+            return hit[1]
+        _camera_calls[:] = [t for t in _camera_calls if now - t < 60]
+        if len(_camera_calls) >= CAMERA_CALLS_PER_MINUTE:
+            raise RuntimeError("too many camera lookups, try again in a minute")
+        _camera_calls.append(now)
     req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=10) as res:
         modified = res.headers.get("Last-Modified")
-    return {"id": cam, "capturedAt": parsedate_to_datetime(modified).timestamp() if modified else None}
+    result = {"id": cam, "capturedAt": parsedate_to_datetime(modified).timestamp() if modified else None}
+    with _camera_lock:
+        if len(_camera_cache) >= 1000:
+            _camera_cache.clear()
+        _camera_cache[cam] = (now, result)
+    return result
 
 
 class Handler(SimpleHTTPRequestHandler):

@@ -303,7 +303,7 @@ createApp({
       new ResizeObserver(() => map.invalidateSize()).observe(mapEl.value);
       // Standard OSM tiles (no key needed); styles.css darkens them.
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors · Data: City of Calgary',
+        attribution: '&copy; OpenStreetMap contributors · Data: City of Calgary, Alberta 511, adsb.lol (ODbL)',
         maxZoom: 19,
       }).addTo(map);
       pointLayer = L.layerGroup().addTo(map);

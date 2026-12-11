@@ -25,11 +25,11 @@ This is a personal learning project. It is published as portfolio work: it is no
 
 ## Constraints
 - C1: Free.
-- C2: Runs on the user's own machine. No hosted demo, because the Alberta 511 and adsb.lol limits are meant for personal use.
+- C2: Changed 2026-12-10 (Daniel): it runs on the user's machine, and a free, non-commercial hosted copy is allowed so that phones can open it. Before: no hosted demo.
 - C3: Data licences are named. No claim of affiliation with any operator shown.
 
 ## Not in scope
-- N1: A hosted public service.
+- N1: A paid or commercial service.
 - N2: Live transit outside Calgary (no feeds exist, per the README).
 
 ## Open questions

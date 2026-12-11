@@ -25,9 +25,13 @@ Each layer can be switched on and off and shows how old its data is. Incident po
 - Helicopter positions logged to SQLite on your machine, so flights can be reviewed later
 - Live capture times on camera images, with a warning when a camera looks frozen
 
-## Run it yourself, no hosted demo
+## Run it yourself, or host a free copy
 
-This project runs on your own machine only. There is no hosted demo: the Alberta 511 and adsb.lol limits are meant for personal use, and a public server would pass every visitor's requests on to them.
+By default the server only listens on your own machine. [`render.yaml`](render.yaml) describes a free hosted copy on [Render](https://render.com/docs/free): set `HOST=0.0.0.0` and enter your own keys there.
+
+- Keep a hosted copy non-commercial: that is what 511 Alberta's terms allow without written permission.
+- Visitors share the server's calls to the data sources, and camera lookups are cached and capped.
+- A free Render copy sleeps when unused and takes about a minute to wake. The helicopter log is lost on each restart.
 
 ## Run locally
 
@@ -48,7 +52,7 @@ python server.py
 
 Then open http://127.0.0.1:5173.
 
-The server only listens on your own machine. On first start it downloads the Calgary Transit schedule (~10 MB) into `data/`.
+On first start it downloads the Calgary Transit schedule (~10 MB) into `data/`.
 
 Set `PORT` to use another port, for example `PORT=5174 python server.py`.
 

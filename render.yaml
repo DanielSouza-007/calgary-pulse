@@ -1,0 +1,16 @@
+# Hosted copy on Render's free plan. The keys are typed into Render, never stored here.
+services:
+  - type: web
+    name: calgary-pulse
+    runtime: python
+    plan: free
+    buildCommand: echo "nothing to build"
+    startCommand: python server.py
+    healthCheckPath: /
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: AB511_KEY
+        sync: false
+      - key: ADSB_KEY
+        sync: false

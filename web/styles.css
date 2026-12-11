@@ -190,4 +190,5 @@ code { font: 12px ui-monospace, Consolas, monospace; background: rgba(255, 255, 
   .panel.open { display: block; }
   .timeline { right: 16px; }
   .cursor-label { min-width: 64px; }
+  .leaflet-bottom { bottom: 104px; } /* keep the map credits above the timeline */
 }
