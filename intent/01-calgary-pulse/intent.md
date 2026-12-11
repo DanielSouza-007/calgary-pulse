@@ -34,4 +34,4 @@ This is a personal learning project. It is published as portfolio work: it is no
 
 ## Open questions
 - Q1: What made you want to build it? Only needed if the Problem section above is wrong. (owner: Daniel)
-- Q2: Do the Alberta 511 terms allow publishing code that uses the API? They could not be found on 2026-11-17. (owner: Claude to check again, Daniel to decide)
+- Q2: settled 2026-12-10. No API terms found; the general terms at https://511.alberta.ca/about/about allow non-commercial reuse. The code is published with a note, and holds no 511 data (Daniel approved the note).

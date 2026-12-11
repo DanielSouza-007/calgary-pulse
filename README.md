@@ -65,6 +65,8 @@ Highway events and cameras outside Calgary come from the Alberta 511 API, which 
 AB511_KEY=your-key python server.py
 ```
 
+Use your own key. [511 Alberta's terms](https://511.alberta.ca/about/about) allow reuse of its information for personal and non-commercial use; commercial reuse needs written permission. This repository holds no 511 data.
+
 Without a key the rest of the map works and the Region highways layer says a key is needed. The API allows ten calls a minute; the server caches events for two minutes and the camera list for six hours.
 
 ## Tests
