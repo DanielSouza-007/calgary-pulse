@@ -67,6 +67,14 @@ AB511_KEY=your-key python server.py
 
 Without a key the rest of the map works and the Region highways layer says a key is needed. The API allows ten calls a minute; the server caches events for two minutes and the camera list for six hours.
 
+## Tests
+
+```bash
+python -m unittest discover
+```
+
+They use made-up data. No keys, packages or outside network are needed. The page code in `web/` has no tests.
+
 ## How it works
 
 - `web/` - the page: Vue 3 and Leaflet loaded from a CDN, no build step. Each tracker is a module in `web/layers/`.
