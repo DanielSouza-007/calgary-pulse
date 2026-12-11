@@ -33,6 +33,15 @@ This project runs on your own machine only. There is no hosted demo: the Alberta
 
 Requires Python 3.10+. No packages to install.
 
+Get the code with Git, or use the green **Code** button on GitHub and pick **Download ZIP**:
+
+```bash
+git clone https://github.com/DanielSouza-007/calgary-pulse.git
+cd calgary-pulse
+```
+
+Then start the server. On macOS and Linux the command may be `python3`.
+
 ```bash
 python server.py
 ```
@@ -42,6 +51,15 @@ Then open http://127.0.0.1:5173.
 The server only listens on your own machine. On first start it downloads the Calgary Transit schedule (~10 MB) into `data/`.
 
 Set `PORT` to use another port, for example `PORT=5174 python server.py`.
+
+### Setting a key
+
+The examples below are for macOS and Linux. In Windows PowerShell, set the variable first:
+
+```powershell
+$env:AB511_KEY = "your-key"
+python server.py
+```
 
 ### adsb.lol key (optional, faster helicopter updates)
 
