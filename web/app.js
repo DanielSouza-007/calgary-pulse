@@ -55,6 +55,7 @@ const MODULES = { helicopters, transit, cameras, region };
 const LAYERS = [INCIDENTS, region.meta, helicopters.meta, transit.meta, cameras.meta];
 const DEFAULT_ON = { incidents: true, region: true, helicopters: true, transit: false, cameras: false };
 const STORE_KEY = 'calgary-pulse:layers';
+const HINT_KEY = 'calgary-pulse:layers-hint-seen';
 
 function loadEnabled() {
   try {
@@ -67,6 +68,10 @@ function loadEnabled() {
 }
 function saveEnabled(v) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch { /* storage blocked: not critical */ }
+}
+
+function hintSeen() {
+  try { return !!localStorage.getItem(HINT_KEY); } catch { return false; }
 }
 
 const iso = t => new Date(t).toISOString().slice(0, 19);
@@ -110,6 +115,13 @@ createApp({
     const playing = ref(false);
     const spot = ref(null);
     const panelOpen = ref(window.innerWidth > 760);
+    // Phones only (styles.css): a first visit gets one hint about what the Layers button holds.
+    const showHint = ref(!panelOpen.value && !hintSeen());
+    function hideHint() {
+      showHint.value = false;
+      try { localStorage.setItem(HINT_KEY, '1'); } catch { /* storage blocked: the hint may come back */ }
+    }
+    watch(panelOpen, open => { if (open && showHint.value) hideHint(); });
     const clock = ref(Date.now()); // 1 s tick for "updated … ago" labels
 
     const enabledLayers = reactive(loadEnabled());
@@ -388,7 +400,7 @@ createApp({
 
     return {
       RANGES, CATEGORIES, LAYERS, TOWNS, HELI_OPS: helicopters.HELI_OPS, EVENT_TYPES: region.EVENT_TYPES,
-      mapEl, status, lastUpdated, now, rangeKey, enabled, playhead, playing, spot, panelOpen,
+      mapEl, status, lastUpdated, now, rangeKey, enabled, playhead, playing, spot, panelOpen, showHint, hideHint,
       enabledLayers, layerState, layerBadge, layerSub, isStale,
       windowStart, cursor, cursorPct, visible, latest, blockingCount, catCounts, busiestHour, buckets, spotHits,
       togglePlay, scrub, goLive, setRange, focus, focusHeli, focusRegion, jumpTo, clearSpot, ago, fmt, fmtFull, barH, color, catLabel,

@@ -22,7 +22,14 @@
     </div>
   </header>
 
-  <button class="panel-toggle card" @click="panelOpen = !panelOpen">{{ panelOpen ? 'Hide' : 'Layers' }}</button>
+  <button class="panel-toggle card" :class="{ primary: !panelOpen }" @click="panelOpen = !panelOpen" :aria-expanded="panelOpen">
+    <svg v-if="!panelOpen" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5 15 5.2 8 8.9 1 5.2Z" fill="currentColor"/><path d="M1.6 8.4 8 11.8 14.4 8.4M1.6 11.2 8 14.6 14.4 11.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    {{ panelOpen ? 'Hide' : 'Layers' }}
+  </button>
+  <div v-if="showHint" class="layers-hint card">
+    <button @click="panelOpen = true">Turn on buses, trains and traffic cameras</button>
+    <button class="layers-hint-close" @click="hideHint" aria-label="Close hint">✕</button>
+  </div>
 
   <aside class="panel card" :class="{ open: panelOpen }">
     <section>
