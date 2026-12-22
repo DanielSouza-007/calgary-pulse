@@ -75,6 +75,21 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"<html", body.lower())
 
+    def test_browsers_check_for_a_newer_page(self):
+        # Without this rule a returning visitor keeps the old page for about a day after an update.
+        for path in ("/", "/app.js", "/styles.css"):
+            conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=5)
+            with mock.patch.object(server.Handler, "log_message"):
+                conn.request("GET", path)
+                first = conn.getresponse()
+                first.read()
+                self.assertEqual(first.getheader("Cache-Control"), "no-cache", path)
+                conn.request("GET", path, headers={"If-Modified-Since": first.getheader("Last-Modified")})
+                again = conn.getresponse()
+                again.read()
+            conn.close()
+            self.assertEqual(again.status, 304, path)  # unchanged files are not sent again
+
     def test_camera_id_cannot_point_anywhere_else(self):
         for bad in ("../etc", "http://example.com", "loc1/..", "511:abc", ""):
             with mock.patch("urllib.request.urlopen") as urlopen:

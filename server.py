@@ -271,6 +271,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(lambda: camera_payload(url.query))
         super().do_GET()
 
+    def end_headers(self):
+        if not getattr(self, "path", "").startswith("/api/"):  # path is unset when the request line was malformed
+            self.send_header("Cache-Control", "no-cache")  # browsers ask for a newer page after an update
+        super().end_headers()
+
     def send_json(self, build):
         try:
             status, body = 200, json.dumps(build()).encode()
